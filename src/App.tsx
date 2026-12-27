@@ -140,7 +140,8 @@ function App() {
   const [submitMessage, setSubmitMessage] = useState('')
 
   const [updateUsername, setUpdateUsername] = useState('')
-  const [updateText, setUpdateText] = useState('')
+const [updateEmail, setUpdateEmail] = useState('')
+const [updateText, setUpdateText] = useState('')
   const [updateMessage, setUpdateMessage] = useState('')
   const [updateLoading, setUpdateLoading] = useState(false)
 
@@ -489,10 +490,15 @@ function App() {
   const username = updateUsername.replace(/^@/, '').trim()
   const requestedChanges = updateText.trim()
 
-  if (!username || !requestedChanges) {
-    setUpdateMessage('Please enter your X username and requested changes.')
-    return
-  }
+  if (!username || !updateEmail.trim() || !requestedChanges) {
+  setUpdateMessage('Please enter your X username, email address and requested changes')
+  return
+}
+
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
+  setUpdateMessage('Please enter a valid email address')
+  return
+}
 
   setUpdateLoading(true)
   setUpdateMessage('')
@@ -518,7 +524,7 @@ function App() {
     .from('profile_update_requests')
     .insert({
       profile_id: profile.id,
-      email: user?.email ?? null,
+      email: updateEmail.trim(),
       requested_changes: requestedChanges,
       status: 'pending',
     })
@@ -972,6 +978,17 @@ function App() {
                         placeholder="@username"
                       />
                     </div>
+
+<div className="form-group">
+  <label>Your email address</label>
+  <input
+    type="email"
+    required
+    value={updateEmail}
+    onChange={(event) => setUpdateEmail(event.target.value)}
+    placeholder="you@example.com"
+  />
+</div>
 
                     <div className="form-group full-width">
                       <label>What would you like to update?</label>
