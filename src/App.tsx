@@ -112,7 +112,10 @@ function App() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [authLoading, setAuthLoading] = useState(true)
 
-  const [activePage, setActivePage] = useState<Page>('dashboard')
+  const [activePage, setActivePage] = useState<Page>(() => {
+  const params = new URLSearchParams(window.location.search)
+  return params.get('admin') === 'login' ? 'admin' : 'dashboard'
+})
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState('All')
 
@@ -782,14 +785,7 @@ function App() {
             Apply
           </button>
 
-          <button
-            className={
-              activePage === 'admin' ? 'nav-link active' : 'nav-link'
-            }
-            onClick={() => setActivePage('admin')}
-          >
-            Admin
-          </button>
+
         </nav>
 
         <button
