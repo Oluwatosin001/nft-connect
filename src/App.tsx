@@ -2139,9 +2139,24 @@ function App() {
       </main>
 
       <footer className="footer">
-        <span>© 2026 NFT CONNECT</span>
-        <span>BUILT FOR THE WEB3 COMMUNITY</span>
-      </footer>
+  <span>© 2026 NFT CONNECT</span>
+  <span>BUILT FOR THE WEB3 COMMUNITY</span>
+  <span>
+    Made with care by{' '}
+    <a
+      href="https://x.com/Stormfrens"
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{
+        color: '#D6B46A',
+        fontWeight: 700,
+        textDecoration: 'none',
+      }}
+    >
+      @Stormfrens
+    </a>
+  </span>
+</footer>
     </div>
   )
 }
