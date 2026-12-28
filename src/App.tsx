@@ -12,7 +12,7 @@ type Role =
   | 'Marketer'
   | 'Social Media Manager'
   | 'Alpha Caller'
-type Page = 'dashboard' | 'apply' | 'admin'
+type Page = 'dashboard' | 'apply' | 'hire' | 'admin'
 type ContactMethod = 'none' | 'email' | 'discord' | 'both'
 
 type Pricing = {
@@ -80,6 +80,55 @@ type UpdateRequest = {
   } | null
 }
 
+type HiringRequest = {
+  id: string
+  project_name: string
+  project_website: string | null
+  project_x_username: string | null
+  contact_person: string
+  contact_email: string
+  public_contact_method: 'email' | 'x' | 'telegram' | null
+  public_contact_value: string | null
+  roles_needed: string[]
+  other_role: string | null
+  project_description: string
+  budget_min: number | null
+  budget_max: number | null
+  currency: string
+  engagement_type: 'One-time' | 'Part-time' | 'Full-time' | 'Ongoing'
+  start_timing: string | null
+  status: 'pending' | 'approved' | 'rejected'
+  created_at: string
+}
+
+const hiringRoles: Role[] = [
+  'Collaboration Manager',
+  'Community Manager',
+  'Project Advisor',
+  'Promotional Manager',
+  'Marketer',
+  'Social Media Manager',
+  'Alpha Caller',
+]
+
+const emptyHiringForm = {
+  project_name: '',
+  project_website: '',
+  project_x_username: '',
+  contact_person: '',
+  contact_email: '',
+  public_contact_method: 'email' as 'email' | 'x' | 'telegram',
+  public_contact_value: '',
+  roles_needed: [] as Role[],
+  other_role: '',
+  project_description: '',
+  budget_min: '',
+  budget_max: '',
+  currency: 'USD',
+  engagement_type: 'Ongoing' as HiringRequest['engagement_type'],
+  start_timing: '',
+}
+
 type ProfileReport = {
   id: string
   profile_id: string
@@ -134,6 +183,14 @@ function App() {
   const [applications, setApplications] = useState<Application[]>([])
   const [updateRequests, setUpdateRequests] = useState<UpdateRequest[]>([])
   const [reports, setReports] = useState<ProfileReport[]>([])
+  const [hiringRequests, setHiringRequests] = useState<HiringRequest[]>([])
+  const [publicHiringRequests, setPublicHiringRequests] = useState<HiringRequest[]>([])
+  const [hiringForm, setHiringForm] = useState(emptyHiringForm)
+  const [hiringSubmitting, setHiringSubmitting] = useState(false)
+  const [hiringMessage, setHiringMessage] = useState('')
+  const [hiringDecisionLoading, setHiringDecisionLoading] = useState<string | null>(null)
+  const [editingHiringRequest, setEditingHiringRequest] = useState<HiringRequest | null>(null)
+  const [hiringEditMessage, setHiringEditMessage] = useState('')
   const [adminLoading, setAdminLoading] = useState(false)
 
   const [adminEmail, setAdminEmail] = useState('')
@@ -229,6 +286,18 @@ const [updateText, setUpdateText] = useState('')
     setProfessionalsLoading(false)
   }
 
+  const loadPublicHiringRequests = async () => {
+    const { data, error } = await supabase
+      .from('public_hiring_opportunities')
+      .select('*')
+      .order('created_at', { ascending: false })
+    if (error) {
+      console.error('Could not load hiring opportunities:', error.message)
+      return
+    }
+    setPublicHiringRequests((data ?? []) as HiringRequest[])
+  }
+
   const loadAdminProfiles = async () => {
     const { data, error } = await supabase
       .from('profiles')
@@ -261,6 +330,7 @@ const [updateText, setUpdateText] = useState('')
       applicationResult,
       updateResult,
       reportResult,
+      hiringResult,
     ] = await Promise.all([
       supabase
         .from('applications')
@@ -278,6 +348,11 @@ const [updateText, setUpdateText] = useState('')
         .from('profile_reports')
         .select('*, profiles(full_name, x_username)')
         .eq('status', 'pending')
+        .order('created_at', { ascending: false }),
+
+      supabase
+        .from('hiring_requests')
+        .select('*')
         .order('created_at', { ascending: false }),
     ])
 
@@ -299,12 +374,19 @@ const [updateText, setUpdateText] = useState('')
       setReports((reportResult.data ?? []) as ProfileReport[])
     }
 
+    if (hiringResult.error) {
+      console.error('Could not load hiring requests:', hiringResult.error.message)
+    } else {
+      setHiringRequests((hiringResult.data ?? []) as HiringRequest[])
+    }
+
     await loadAdminProfiles()
     setAdminLoading(false)
   }
 
   useEffect(() => {
     loadProfessionals()
+    loadPublicHiringRequests()
   }, [])
 
   useEffect(() => {
@@ -418,6 +500,94 @@ const [updateText, setUpdateText] = useState('')
     }
 
     setSubmitting(false)
+  }
+
+  const submitHiringRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (hiringSubmitting) return
+    if (!hiringForm.roles_needed.length && !hiringForm.other_role.trim()) {
+      setHiringMessage('Please select at least one role or enter a custom role.')
+      return
+    }
+    if (hiringForm.budget_min && hiringForm.budget_max && Number(hiringForm.budget_max) < Number(hiringForm.budget_min)) {
+      setHiringMessage('Maximum budget cannot be lower than minimum budget.')
+      return
+    }
+    setHiringSubmitting(true)
+    setHiringMessage('')
+    const { error } = await supabase.from('hiring_requests').insert({
+      project_name: hiringForm.project_name.trim(),
+      project_website: hiringForm.project_website.trim() || null,
+      project_x_username: hiringForm.project_x_username.replace(/^@/, '').trim() || null,
+      contact_person: hiringForm.contact_person.trim(),
+      contact_email: hiringForm.contact_email.trim(),
+      public_contact_method: hiringForm.public_contact_method,
+      public_contact_value: hiringForm.public_contact_value.trim().replace(/^@/, ''),
+      roles_needed: hiringForm.roles_needed,
+      other_role: hiringForm.other_role.trim() || null,
+      project_description: hiringForm.project_description.trim(),
+      budget_min: hiringForm.budget_min === '' ? null : Number(hiringForm.budget_min),
+      budget_max: hiringForm.budget_max === '' ? null : Number(hiringForm.budget_max),
+      currency: hiringForm.currency,
+      engagement_type: hiringForm.engagement_type,
+      start_timing: hiringForm.start_timing.trim() || null,
+      status: 'pending',
+    })
+    if (error) setHiringMessage(`Could not submit request: ${error.message}`)
+    else {
+      setHiringMessage('Your hiring request has been submitted and is pending admin review. Once approved, it will appear in Hiring Opportunities.')
+      setHiringForm(emptyHiringForm)
+    }
+    setHiringSubmitting(false)
+  }
+
+  const reviewHiringRequest = async (request: HiringRequest, status: 'approved' | 'rejected') => {
+    setHiringDecisionLoading(request.id)
+    const { error } = await supabase.from('hiring_requests').update({ status }).eq('id', request.id)
+    if (error) alert(`Could not update hiring request: ${error.message}`)
+    else {
+      await Promise.all([loadAdminData(), loadPublicHiringRequests()])
+      alert(`Hiring request ${status}.`)
+    }
+    setHiringDecisionLoading(null)
+  }
+
+  const deleteHiringRequest = async (request: HiringRequest) => {
+    if (!window.confirm(`Delete the hiring request from ${request.project_name}? This cannot be undone.`)) return
+    const { error } = await supabase.from('hiring_requests').delete().eq('id', request.id)
+    if (error) alert(`Could not delete hiring request: ${error.message}`)
+    else {
+      setHiringRequests((items) => items.filter((item) => item.id !== request.id))
+      await loadPublicHiringRequests()
+      if (editingHiringRequest?.id === request.id) setEditingHiringRequest(null)
+    }
+  }
+
+  const saveHiringEdits = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!editingHiringRequest) return
+    setHiringEditMessage('')
+    const { error } = await supabase.from('hiring_requests').update({
+      project_name: editingHiringRequest.project_name.trim(),
+      project_website: editingHiringRequest.project_website?.trim() || null,
+      project_x_username: editingHiringRequest.project_x_username?.replace(/^@/, '').trim() || null,
+      roles_needed: editingHiringRequest.roles_needed,
+      other_role: editingHiringRequest.other_role?.trim() || null,
+      project_description: editingHiringRequest.project_description.trim(),
+      budget_min: editingHiringRequest.budget_min,
+      budget_max: editingHiringRequest.budget_max,
+      currency: editingHiringRequest.currency,
+      engagement_type: editingHiringRequest.engagement_type,
+      start_timing: editingHiringRequest.start_timing?.trim() || null,
+      public_contact_method: editingHiringRequest.public_contact_value?.trim() ? editingHiringRequest.public_contact_method : null,
+      public_contact_value: editingHiringRequest.public_contact_value?.trim().replace(/^@/, '') || null,
+    }).eq('id', editingHiringRequest.id)
+    if (error) setHiringEditMessage(`Could not save changes: ${error.message}`)
+    else {
+      setHiringEditMessage('Hiring opportunity updated successfully.')
+      setEditingHiringRequest(null)
+      await Promise.all([loadAdminData(), loadPublicHiringRequests()])
+    }
   }
 
   const handleAdminLogin = async (
@@ -804,6 +974,12 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
           >
             Apply
           </button>
+          <button
+            className={activePage === 'hire' ? 'nav-link active' : 'nav-link'}
+            onClick={() => setActivePage('hire')}
+          >
+            Hire a Professional
+          </button>
 
 
         </nav>
@@ -839,6 +1015,10 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
                 onClick={() => setActivePage('apply')}
               >
                 Get listed on NFT Connect →
+              </button>
+
+              <button className="filter hero-secondary-cta" onClick={() => setActivePage('hire')}>
+                Hire a Web3 professional →
               </button>
 
               <div className="hero-note">
@@ -955,6 +1135,44 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
                       or role.
                     </p>
                   )}
+              </div>
+            </section>
+
+            <section className="directory hiring-opportunities" style={{ paddingTop: 0 }}>
+              <div className="section-heading">
+                <div>
+                  <div className="eyebrow">OPEN CALLS</div>
+                  <h2>Hiring Opportunities</h2>
+                  <p>Projects looking for experienced Web3 professionals.</p>
+                </div>
+                <button className="hero-cta" onClick={() => setActivePage('hire')}>Post a hiring request →</button>
+              </div>
+              <div className="hiring-grid">
+                {publicHiringRequests.length === 0 ? (
+                  <p className="empty-state">There are no approved hiring opportunities at the moment. Check back soon.</p>
+                ) : publicHiringRequests.map((request) => (
+                  <article className="hiring-card" key={request.id}>
+                    <div className="hiring-card-top"><span className="verified">HIRING</span><span className="hiring-engagement">{request.engagement_type}</span></div>
+                    <h3>{request.project_name}</h3>
+                    <div className="hiring-roles">{[...request.roles_needed, ...(request.other_role ? [request.other_role] : [])].join(' · ')}</div>
+                    <p>{request.project_description}</p>
+                    {(request.budget_min !== null || request.budget_max !== null) && <p className="hiring-budget">Budget: {request.budget_min !== null ? `${request.currency} ${request.budget_min.toLocaleString()}` : 'Open'} – {request.budget_max !== null ? `${request.currency} ${request.budget_max.toLocaleString()}` : 'Open'}</p>}
+                    {request.start_timing && <small>Start: {request.start_timing}</small>}
+                    <div className="hiring-links">
+                      {request.project_website && <a href={/^https?:\/\//i.test(request.project_website) ? request.project_website : `https://${request.project_website}`} target="_blank" rel="noreferrer">Website ↗</a>}
+                      {request.project_x_username && <a href={`https://x.com/${request.project_x_username.replace(/^@/, '')}`} target="_blank" rel="noreferrer">X profile ↗</a>}
+                      {request.public_contact_method && request.public_contact_value && (
+                        <a className="contact-project-button" href={
+                          request.public_contact_method === 'email'
+                            ? `mailto:${request.public_contact_value}`
+                            : request.public_contact_method === 'x'
+                              ? `https://x.com/${request.public_contact_value.replace(/^@/, '')}`
+                              : `https://t.me/${request.public_contact_value.replace(/^@/, '')}`
+                        } target={request.public_contact_method === 'email' ? undefined : '_blank'} rel="noreferrer">Contact Project ↗</a>
+                      )}
+                    </div>
+                  </article>
+                ))}
               </div>
             </section>
 
@@ -1399,6 +1617,35 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
           </section>
         )}
 
+        {activePage === 'hire' && (
+          <section className="apply-section hire-section">
+            <div className="eyebrow">FOR WEB3 PROJECTS</div>
+            <h1>Hire a <span>Professional</span></h1>
+            <p>Tell us who your project needs. Your request will be reviewed by the NFT Connect team before it is published as a hiring opportunity.</p>
+            <form className="application-form hiring-form" onSubmit={submitHiringRequest}>
+              <h2>Project information</h2>
+              <div className="form-group"><label>Project name *</label><input required value={hiringForm.project_name} onChange={e => setHiringForm({...hiringForm, project_name:e.target.value})} placeholder="Your project or company name" /></div>
+              <div className="form-group"><label>Project website</label><input type="url" value={hiringForm.project_website} onChange={e => setHiringForm({...hiringForm, project_website:e.target.value})} placeholder="https://yourproject.com" /></div>
+              <div className="form-group"><label>Project X username</label><input value={hiringForm.project_x_username} onChange={e => setHiringForm({...hiringForm, project_x_username:e.target.value})} placeholder="@yourproject" /></div>
+              <div className="form-group"><label>Contact person *</label><input required value={hiringForm.contact_person} onChange={e => setHiringForm({...hiringForm, contact_person:e.target.value})} placeholder="Your name" /></div>
+              <div className="form-group full-width"><label>Contact email for NFT Connect admins *</label><input required type="email" value={hiringForm.contact_email} onChange={e => setHiringForm({...hiringForm, contact_email:e.target.value})} placeholder="you@project.com" /><small>Private. Only NFT Connect admins can see this address.</small></div>
+              <div className="form-group"><label>Public contact method *</label><select required value={hiringForm.public_contact_method} onChange={e => setHiringForm({...hiringForm,public_contact_method:e.target.value as 'email' | 'x' | 'telegram'})}><option value="email">Email</option><option value="x">X username</option><option value="telegram">Telegram username</option></select></div>
+              <div className="form-group"><label>{hiringForm.public_contact_method === 'email' ? 'Public contact email *' : hiringForm.public_contact_method === 'x' ? 'Public X username *' : 'Public Telegram username *'}</label><input required type={hiringForm.public_contact_method === 'email' ? 'email' : 'text'} value={hiringForm.public_contact_value} onChange={e => setHiringForm({...hiringForm,public_contact_value:e.target.value})} placeholder={hiringForm.public_contact_method === 'email' ? 'team@project.com' : '@username'} /><small>This contact method will be used by professionals through the public Contact Project button.</small></div>
+              <div className="form-group full-width"><label>Roles needed *</label><small>Select all that apply.</small><div className="role-checkboxes">{hiringRoles.map(role => <label className="role-checkbox" key={role}><input type="checkbox" checked={hiringForm.roles_needed.includes(role)} onChange={e => setHiringForm({...hiringForm, roles_needed:e.target.checked ? [...hiringForm.roles_needed, role] : hiringForm.roles_needed.filter(r => r !== role)})} />{role}</label>)}</div></div>
+              <div className="form-group full-width"><label>Other role (optional)</label><input value={hiringForm.other_role} onChange={e => setHiringForm({...hiringForm, other_role:e.target.value})} placeholder="Enter another role not listed above" /></div>
+              <div className="form-group full-width"><label>Project description and requirements *</label><textarea required value={hiringForm.project_description} onChange={e => setHiringForm({...hiringForm, project_description:e.target.value})} placeholder="Describe your project, responsibilities, expectations and required experience" /></div>
+              <h2>Engagement details</h2>
+              <div className="form-group"><label>Minimum budget</label><input type="number" min="0" value={hiringForm.budget_min} onChange={e => setHiringForm({...hiringForm,budget_min:e.target.value})} placeholder="Optional" /></div>
+              <div className="form-group"><label>Maximum budget</label><input type="number" min="0" value={hiringForm.budget_max} onChange={e => setHiringForm({...hiringForm,budget_max:e.target.value})} placeholder="Optional" /></div>
+              <div className="form-group"><label>Currency</label><select value={hiringForm.currency} onChange={e => setHiringForm({...hiringForm,currency:e.target.value})}><option>USD</option><option>NGN</option><option>EUR</option><option>GBP</option><option>USDC</option></select></div>
+              <div className="form-group"><label>Engagement type *</label><select value={hiringForm.engagement_type} onChange={e => setHiringForm({...hiringForm,engagement_type:e.target.value as HiringRequest['engagement_type']})}><option>One-time</option><option>Part-time</option><option>Full-time</option><option>Ongoing</option></select></div>
+              <div className="form-group full-width"><label>When do you want the professional to start?</label><input value={hiringForm.start_timing} onChange={e => setHiringForm({...hiringForm,start_timing:e.target.value})} placeholder="Immediately, January 2027, flexible, etc." /></div>
+              {hiringMessage && <p role="status" className="hiring-form-message">{hiringMessage}</p>}
+              <button className="hero-cta form-submit" disabled={hiringSubmitting}>{hiringSubmitting ? 'Submitting...' : 'Submit hiring request →'}</button>
+            </form>
+          </section>
+        )}
+
         {activePage === 'admin' && (
           <section className="apply-section">
             {authLoading ? (
@@ -1477,6 +1724,47 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
                   <p>Loading admin data...</p>
                 ) : (
                   <div className="admin-applications">
+                    <h2>Hiring Requests ({hiringRequests.length})</h2>
+                    <p>Review new project requests, publish approved opportunities, edit listings or remove them.</p>
+                    {hiringRequests.map(request => (
+                      <div className="admin-application-card" key={request.id}>
+                        <h3>{request.project_name}</h3>
+                        <p><strong>Status:</strong> {request.status}</p>
+                        <p><strong>Contact:</strong> {request.contact_person} · {request.contact_email}</p>
+                        <p><strong>Website:</strong> {request.project_website || 'Not provided'} · <strong>X:</strong> {request.project_x_username || 'Not provided'}</p>
+                        <p><strong>Roles:</strong> {[...request.roles_needed, ...(request.other_role ? [request.other_role] : [])].join(', ') || 'Not specified'}</p>
+                        <p>{request.project_description}</p>
+                        <p><strong>Budget:</strong> {request.budget_min ?? 'Open'} – {request.budget_max ?? 'Open'} {request.currency} · <strong>Engagement:</strong> {request.engagement_type}</p>
+                        <p><strong>Start:</strong> {request.start_timing || 'Flexible / not specified'}</p>
+                        <div className="admin-actions">
+                          {request.status !== 'approved' && <button disabled={hiringDecisionLoading === request.id} onClick={() => reviewHiringRequest(request, 'approved')}>Approve & publish</button>}
+                          {request.status !== 'rejected' && <button disabled={hiringDecisionLoading === request.id} onClick={() => reviewHiringRequest(request, 'rejected')}>Reject / unpublish</button>}
+                          <button onClick={() => { setEditingHiringRequest({...request}); setHiringEditMessage('') }}>Edit listing</button>
+                          <button onClick={() => deleteHiringRequest(request)}>Delete</button>
+                        </div>
+                      </div>
+                    ))}
+                    {editingHiringRequest && (
+                      <form className="application-form hiring-edit-form" onSubmit={saveHiringEdits}>
+                        <h2>Edit hiring opportunity: {editingHiringRequest.project_name}</h2>
+                        <div className="form-group"><label>Project name</label><input required value={editingHiringRequest.project_name} onChange={e => setEditingHiringRequest({...editingHiringRequest,project_name:e.target.value})} /></div>
+                        <div className="form-group"><label>Website</label><input value={editingHiringRequest.project_website || ''} onChange={e => setEditingHiringRequest({...editingHiringRequest,project_website:e.target.value || null})} /></div>
+                        <div className="form-group"><label>X username</label><input value={editingHiringRequest.project_x_username || ''} onChange={e => setEditingHiringRequest({...editingHiringRequest,project_x_username:e.target.value || null})} /></div>
+                        <div className="form-group"><label>Public contact method</label><select value={editingHiringRequest.public_contact_method || 'email'} onChange={e => setEditingHiringRequest({...editingHiringRequest,public_contact_method:e.target.value as 'email' | 'x' | 'telegram'})}><option value="email">Email</option><option value="x">X username</option><option value="telegram">Telegram username</option></select></div>
+                        <div className="form-group"><label>Public contact value</label><input value={editingHiringRequest.public_contact_value || ''} onChange={e => setEditingHiringRequest({...editingHiringRequest,public_contact_value:e.target.value || null})} placeholder="Email address or username" /></div>
+                        <div className="form-group"><label>Other role</label><input value={editingHiringRequest.other_role || ''} onChange={e => setEditingHiringRequest({...editingHiringRequest,other_role:e.target.value || null})} /></div>
+                        <div className="form-group full-width"><label>Roles needed</label><div className="role-checkboxes">{hiringRoles.map(role => <label className="role-checkbox" key={role}><input type="checkbox" checked={editingHiringRequest.roles_needed.includes(role)} onChange={e => setEditingHiringRequest({...editingHiringRequest,roles_needed:e.target.checked ? [...editingHiringRequest.roles_needed,role] : editingHiringRequest.roles_needed.filter(r => r !== role)})} />{role}</label>)}</div></div>
+                        <div className="form-group full-width"><label>Description</label><textarea required value={editingHiringRequest.project_description} onChange={e => setEditingHiringRequest({...editingHiringRequest,project_description:e.target.value})} /></div>
+                        <div className="form-group"><label>Minimum budget</label><input type="number" min="0" value={editingHiringRequest.budget_min ?? ''} onChange={e => setEditingHiringRequest({...editingHiringRequest,budget_min:e.target.value === '' ? null : Number(e.target.value)})} /></div>
+                        <div className="form-group"><label>Maximum budget</label><input type="number" min="0" value={editingHiringRequest.budget_max ?? ''} onChange={e => setEditingHiringRequest({...editingHiringRequest,budget_max:e.target.value === '' ? null : Number(e.target.value)})} /></div>
+                        <div className="form-group"><label>Currency</label><input value={editingHiringRequest.currency} onChange={e => setEditingHiringRequest({...editingHiringRequest,currency:e.target.value})} /></div>
+                        <div className="form-group"><label>Engagement</label><select value={editingHiringRequest.engagement_type} onChange={e => setEditingHiringRequest({...editingHiringRequest,engagement_type:e.target.value as HiringRequest['engagement_type']})}><option>One-time</option><option>Part-time</option><option>Full-time</option><option>Ongoing</option></select></div>
+                        <div className="form-group full-width"><label>Start timing</label><input value={editingHiringRequest.start_timing || ''} onChange={e => setEditingHiringRequest({...editingHiringRequest,start_timing:e.target.value || null})} /></div>
+                        {hiringEditMessage && <p role="status">{hiringEditMessage}</p>}
+                        <div className="admin-actions"><button type="submit">Save changes</button><button type="button" onClick={() => setEditingHiringRequest(null)}>Cancel editing</button></div>
+                      </form>
+                    )}
+
                     <h2>
                       Pending Applications ({applications.length})
                     </h2>
