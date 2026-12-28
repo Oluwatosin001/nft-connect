@@ -349,16 +349,24 @@ const [updateText, setUpdateText] = useState('')
   const filteredProfessionals = useMemo(() => {
     const term = search.trim().toLowerCase()
 
-    return professionals.filter((person) => {
+    return professionals
+  .filter((person) => {
       const matchesSearch =
         person.full_name.toLowerCase().includes(term) ||
         person.x_username.toLowerCase().includes(term)
 
       const matchesRole =
-        activeFilter === 'All' || person.role === activeFilter
+  activeFilter === 'All' ||
+  person.role === activeFilter ||
+  person.role === 'Both'
 
       return matchesSearch && matchesRole
+  })
+  .sort((a, b) =>
+    a.full_name.localeCompare(b.full_name, undefined, {
+      sensitivity: 'base',
     })
+  )
   }, [professionals, search, activeFilter])
 
   const handleApplicationSubmit = async (
