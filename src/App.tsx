@@ -1320,7 +1320,7 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
               <div className="form-group full-width">
                 <label>Verification instructions</label>
                 <a
-                  href="https://x.com/stormfrens/status/2132529901614072259"
+                  href="https://x.com/stormfrens/status/2137443624698917362"
                   target="_blank"
                   rel="noreferrer"
                   className="verification-post-link"
