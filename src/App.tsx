@@ -831,8 +831,7 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
               </h1>
 
               <p className="hero-description">
-                Discover experienced Collaboration Managers and Community
-                Managers ready to help your NFT project grow.
+                Discover experienced Web3 professionals ready to help your NFT project grow, from community building and collaborations to marketing, promotion, and project strategy.
               </p>
 
               <button
@@ -874,11 +873,15 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
 
               <div className="filters">
                 {[
-                  'All',
-                  'Collaboration Manager',
-                  'Community Manager',
-                  'Both',
-                ].map((filter) => (
+  'All',
+  'Collaboration Manager',
+  'Community Manager',
+  'Project Advisor',
+  'Promotional Manager',
+  'Marketer',
+  'Social Media Manager',
+  'Alpha Caller',
+].map((filter) => (
                   <button
                     key={filter}
                     className={
