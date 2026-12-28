@@ -4,7 +4,14 @@ import type { User } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import './App.css'
 
-type Role = 'Collaboration Manager' | 'Community Manager' | 'Both'
+type Role =
+  | 'Collaboration Manager'
+  | 'Community Manager'
+  | 'Project Advisor'
+  | 'Promotional Manager'
+  | 'Marketer'
+  | 'Social Media Manager'
+  | 'Alpha Caller'
 type Page = 'dashboard' | 'apply' | 'admin'
 type ContactMethod = 'none' | 'email' | 'discord' | 'both'
 
@@ -21,7 +28,7 @@ type Professional = {
   id: string
   full_name: string
   x_username: string
-  role: Role
+  role: Role[]
   introduction: string
   responsibilities: string | null
   years_experience: number | null
@@ -42,7 +49,7 @@ type Application = {
   discord_username: string | null
   email: string
   contact_method: ContactMethod
-  role: Role
+  role: Role[]
   introduction: string
   responsibilities: string | null
   years_experience: number | null
@@ -92,7 +99,7 @@ const emptyForm = {
   discord_username: '',
   email: '',
   contact_method: 'none' as ContactMethod,
-  role: 'Collaboration Manager' as Role,
+  role: ['Collaboration Manager'] as Role[],
   introduction: '',
   previous_projects: '',
   years_experience: '',
@@ -357,8 +364,7 @@ const [updateText, setUpdateText] = useState('')
 
       const matchesRole =
   activeFilter === 'All' ||
-  person.role === activeFilter ||
-  person.role === 'Both'
+  person.role.includes(activeFilter as Role)
 
       return matchesSearch && matchesRole
   })
@@ -916,7 +922,9 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
                         @{person.x_username.replace(/^@/, '')} ↗
                       </a>
 
-                      <span className="role-tag">{person.role}</span>
+                      <span className="role-tag">
+  {person.role.join(', ')}
+</span>
 
                       <p>{person.introduction}</p>
 
@@ -1133,21 +1141,37 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
               </div>
 
               <div className="form-group">
-                <label>Professional role *</label>
-                <select
-                  value={formData.role}
-                  onChange={(event) =>
-                    setFormData({
-                      ...formData,
-                      role: event.target.value as Role,
-                    })
-                  }
-                >
-                  <option>Collaboration Manager</option>
-                  <option>Community Manager</option>
-                  <option>Both</option>
-                </select>
-              </div>
+  <label>Professional Roles</label>
+  <p>Select all that apply</p>
+
+  <div className="role-checkboxes">
+    {([
+      'Collaboration Manager',
+      'Community Manager',
+      'Project Advisor',
+      'Promotional Manager',
+      'Marketer',
+      'Social Media Manager',
+      'Alpha Caller',
+    ] as Role[]).map((role) => (
+      <label key={role} className="role-checkbox">
+        <input
+          type="checkbox"
+          checked={formData.role.includes(role)}
+          onChange={(event) =>
+            setFormData({
+              ...formData,
+              role: event.target.checked
+                ? [...formData.role, role]
+                : formData.role.filter((item) => item !== role),
+            })
+          }
+        />
+        {role}
+      </label>
+    ))}
+  </div>
+</div>
 
               <div className="form-group">
                 <label>Years of experience</label>
@@ -1746,19 +1770,38 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
 
                         <div className="form-group">
                           <label>Role</label>
-                          <select
-                            value={editingProfile.role}
-                            onChange={(event) =>
-                              setEditingProfile({
-                                ...editingProfile,
-                                role: event.target.value as Role,
-                              })
-                            }
-                          >
-                            <option>Collaboration Manager</option>
-                            <option>Community Manager</option>
-                            <option>Both</option>
-                          </select>
+                          <div className="form-group">
+  <label>Professional Roles</label>
+  <p>Select all that apply</p>
+
+  <div className="role-checkboxes">
+    {([
+      'Collaboration Manager',
+      'Community Manager',
+      'Project Advisor',
+      'Promotional Manager',
+      'Marketer',
+      'Social Media Manager',
+      'Alpha Caller',
+    ] as Role[]).map((role) => (
+      <label key={role} className="role-checkbox">
+        <input
+          type="checkbox"
+          checked={editingProfile.role.includes(role)}
+          onChange={(event) =>
+            setEditingProfile({
+              ...editingProfile,
+              role: event.target.checked
+                ? [...editingProfile.role, role]
+                : editingProfile.role.filter((item) => item !== role),
+            })
+          }
+        />
+        {role}
+      </label>
+    ))}
+  </div>
+</div>
                         </div>
 
                         <div className="form-group">
@@ -1941,7 +1984,7 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updateEmail.trim())) {
 
               <p>
                 <span className="role-tag">
-                  {selectedProfile.role}
+                  {selectedProfile.role.join(', ')}
                 </span>
               </p>
 
